@@ -1,0 +1,3 @@
+exceptions:
+  ci-job-names:
+    renovate: "accepted: the upstream renovate-runner template defines the job and hardcodes its name"

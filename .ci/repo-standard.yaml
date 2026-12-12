@@ -1,0 +1,5 @@
+exceptions:
+  ci-job-names:
+    renovate: "accepted: the upstream renovate-runner template defines the job and hardcodes its name"
+  ci-workflow:
+    "workflow:rules": "accepted: Run pipeline on main (the repository_cache input) and a consumer's trigger:renovate job each start a Renovate pass"

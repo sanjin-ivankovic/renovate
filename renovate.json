@@ -1,0 +1,46 @@
+{
+  "$schema": "https://docs.renovatebot.com/renovate-schema.json",
+  "extends": [
+    "local>example-org/renovate",
+    "local>example-org/renovate:ci-variables",
+    "local>example-org/renovate:lane-fast(.pre-commit-config.yaml)",
+    "local>example-org/renovate:lane-standard({.gitlab-ci.yml,renovate.json})",
+    "local>example-org/renovate:ci-components",
+    "gitlab>renovate-bot/renovate-runner"
+  ],
+  "customManagers": [
+    {
+      "description": "The local pre-commit validator runs the same Renovate version as the engine image. Same depName as CI_RENOVATE_IMAGE, so both move in one MR.",
+      "customType": "regex",
+      "managerFilePatterns": ["/^\\.pre-commit-config\\.yaml$/"],
+      "matchStrings": ["--package renovate@(?<currentValue>\\d+\\.\\d+(?:\\.\\d+)?) "],
+      "depNameTemplate": "ghcr.io/renovatebot/renovate",
+      "datasourceTemplate": "docker"
+    }
+  ],
+  "packageRules": [
+    {
+      "description": "renovate-runner lives on gitlab.com, not this self-hosted instance; point its version lookup there. Runner-only: the upstream template ref exists solely in this runner's .gitlab-ci.yml, so the rule stays here rather than in the shared preset.",
+      "matchDatasources": ["gitlab-releases"],
+      "matchPackageNames": ["renovate-bot/renovate-runner"],
+      "registryUrls": ["https://gitlab.com"]
+    },
+    {
+      "description": "Do not digest-pin the renovate engine image. The upstream runner preset ships a customManager that extracts CI_RENOVATE_IMAGE (ghcr.io/renovatebot/renovate:<tag>) with an OPTIONAL currentDigest group; config:best-practices then raises a pinDigest update, but because the line has no digest yet the writer finds nothing to replace (foundValue=undefined) — so the renovate/pin-dependencies branch fails with 'update failure' on every run. pinDigests:false drops that pin (the engine image's only pin-dependencies upgrade), emptying the branch. Tag bumps still flow via the renovate self-update group.",
+      "matchManagers": ["custom.regex"],
+      "matchDatasources": ["docker"],
+      "matchPackageNames": ["ghcr.io/renovatebot/renovate"],
+      "pinDigests": false
+    },
+    {
+      "description": "The engine merges its minor, patch and digest bumps through GitLab (platformAutomerge) as soon as CI passes, instead of waiting for the next run (every 4 hours). It carries no soak (minimumReleaseAge null), and must not: GitLab's 'merge when pipeline succeeds' ignores Renovate's stability status, so with a soak it would merge before the soak ends. Major bumps are a manual merge through the standard lane: an engine major can change config semantics across every repo and is worth reading first.",
+      "matchManagers": ["custom.regex"],
+      "matchDatasources": ["docker"],
+      "matchPackageNames": ["ghcr.io/renovatebot/renovate"],
+      "matchUpdateTypes": ["minor", "patch", "digest"],
+      "minimumReleaseAge": null,
+      "automerge": true,
+      "platformAutomerge": true
+    }
+  ]
+}

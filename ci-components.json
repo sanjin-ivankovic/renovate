@@ -1,0 +1,30 @@
+{
+  "$schema": "https://docs.renovatebot.com/renovate-schema.json",
+  "description": "Shared preset: consumers pin homelab/ci-components to a major (`@6`), which GitLab resolves to the newest published 6.x.y, so minor and patch releases need no MR. Renovate opens one manual MR per new major: a major renames or drops inputs and needs consumer edits. Extend with `local>example-org/renovate:ci-components` after the lane presets.",
+  "packageRules": [
+    {
+      "description": "The gitlabci manager collapses every `component: $CI_SERVER_FQDN/homelab/ci-components/<name>@<ver>` line to one homelab/ci-components dep (gitlab-tags), so a major moves all includes in one MR.",
+      "matchManagers": ["gitlabci"],
+      "matchPackageNames": ["homelab/ci-components"],
+      "groupName": "ci-components",
+      "minimumReleaseAge": null,
+      "automerge": false,
+      "commitMessagePrefix": "ci(components):",
+      "labels": ["ci", "components", "manual-merge"],
+      "prPriority": 8
+    },
+    {
+      "description": "Within a major the include already floats; no MR.",
+      "matchManagers": ["gitlabci"],
+      "matchPackageNames": ["homelab/ci-components"],
+      "matchUpdateTypes": ["minor", "patch", "digest", "pin", "pinDigest"],
+      "enabled": false
+    },
+    {
+      "description": "ci-base is referenced as an unpinned `ci:latest` (a FROM line or a CI variable). The runner pulls it on every job, so no digest pin and no MR.",
+      "matchDatasources": ["docker"],
+      "matchPackageNames": ["registry.example.com/homelab/ci-components/ci"],
+      "enabled": false
+    }
+  ]
+}

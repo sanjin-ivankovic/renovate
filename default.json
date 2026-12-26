@@ -1,0 +1,139 @@
+{
+  "$schema": "https://docs.renovatebot.com/renovate-schema.json",
+  "description": "Shared Renovate base preset for the homelab repos. Each repo extends this via `local>example-org/renovate` and adds only its own packageRules, customManagers, and dashboard text.",
+  "extends": ["config:best-practices", "mergeConfidence:all-badges"],
+  "timezone": "Europe/Berlin",
+  "labels": ["renovate", "dependencies"],
+  "assignees": ["@maintainer"],
+  "assignAutomerge": false,
+  "rebaseWhen": "behind-base-branch",
+  "prConcurrentLimit": 10,
+  "prHourlyLimit": 0,
+  "branchConcurrentLimit": 10,
+  "semanticCommits": "enabled",
+  "semanticCommitType": "chore",
+  "semanticCommitScope": "deps",
+  "commitMessageAction": "Update",
+  "commitMessageTopic": "{{depName}}",
+  "commitMessageLowerCase": "never",
+  "logLevelRemap": [
+    {
+      "matchMessage": "/did not have a releaseTimestamp, but as we're running with minimumReleaseAgeBehaviour=timestamp-optional/",
+      "newLogLevel": "info"
+    }
+  ],
+  "automerge": false,
+  "platformAutomerge": false,
+  "internalChecksFilter": "strict",
+  "minimumReleaseAgeBehaviour": "timestamp-optional",
+  "prBodyNotes": [
+    "{{#if (includes addLabels 'manual-merge')}}**Needs a manual merge.** Renovate will not merge this MR; it is assigned to you.{{else}}**Merges itself.** Renovate merges this MR on its next scheduled run once the pipeline is green. It is assigned to you only if the pipeline fails.{{/if}}"
+  ],
+  "separateMajorMinor": true,
+  "separateMinorPatch": true,
+  "separateMultipleMajor": true,
+  "vulnerabilityAlerts": {
+    "enabled": true,
+    "labels": ["security", "renovate"]
+  },
+  "osvVulnerabilityAlerts": true,
+  "pre-commit": {
+    "enabled": true
+  },
+  "registryAliases": {
+    "$CI_SERVER_FQDN": "source.example.com",
+    "$HARBOR_HOST": "registry.example.com"
+  },
+  "hostRules": [
+    {
+      "description": "Docker Hub authentication to avoid rate limiting (credentials injected bot-side via RENOVATE_HOST_RULES).",
+      "matchHost": "docker.io",
+      "hostType": "docker"
+    }
+  ],
+  "prBodyTemplate": "{{{header}}}{{{table}}}{{{warnings}}}{{{notes}}}{{{changelogs}}}{{{configDescription}}}{{{controls}}}{{{footer}}}",
+  "prBodyColumns": [
+    "Package",
+    "Update",
+    "Type",
+    "New value",
+    "Package file",
+    "References"
+  ],
+  "prBodyDefinitions": {
+    "Package": "{{{depNameLinked}}}{{#if newName}}{{#unless (equals depName newName)}} → {{{newNameLinked}}}{{/unless}}{{/if}}",
+    "Type": "{{{depType}}}",
+    "Update": "{{{updateType}}}",
+    "New value": "{{{newValue}}}",
+    "References": "{{{references}}}",
+    "Package file": "{{{packageFile}}}"
+  },
+  "packageRules": [
+    {
+      "description": "pre-commit/pre-commit-hooks ships a release roughly once a year while the repo stays active (weekly commits, not archived), so best-practices' 1-year abandonment check flags it in every repo. Three years still catches a project that really stops releasing. Matched by manager: the pre-commit manager looks hooks up through github-tags, and the dashboard's 'Datasource' column prints the manager name.",
+      "matchManagers": ["pre-commit"],
+      "matchPackageNames": ["pre-commit/pre-commit-hooks"],
+      "abandonmentThreshold": "3 years"
+    },
+    {
+      "description": "Projects that release about once a year or less while their repositories stay active (commits within the last month, not archived): community.hashi_vault (proxmox-infra ansible/requirements.yml), koalaman/shellcheck and pyyaml (ci-components .ci/docker/Dockerfile). best-practices' 1-year abandonment check flags them although they are maintained. Three years still catches a project that stops releasing. hvac is deliberately absent: its repository has had no commit since 2026-01, so its abandonment notice is a real signal.",
+      "matchPackageNames": ["community.hashi_vault", "koalaman/shellcheck", "pyyaml"],
+      "abandonmentThreshold": "3 years"
+    },
+    {
+      "description": "Auto lane, the default for every dependency a repo does not put in lane-core: soak patch 1d / minor 3d / major 7d; patch, minor, digest, pin and lock-file maintenance merge themselves once the pipeline and the soak pass, majors wait for a manual merge. Releases without a date (GHCR, Quay, Harbor) open at once: see minimumReleaseAgeBehaviour above.",
+      "matchUpdateTypes": ["patch"],
+      "minimumReleaseAge": "1 day"
+    },
+    {
+      "description": "Auto lane: minor soak.",
+      "matchUpdateTypes": ["minor"],
+      "minimumReleaseAge": "3 days"
+    },
+    {
+      "description": "Auto lane: major soak.",
+      "matchUpdateTypes": ["major"],
+      "minimumReleaseAge": "7 days"
+    },
+    {
+      "description": "Auto lane: everything below major merges itself. platformAutomerge is false on purpose: GitLab CE's 'Pipelines must succeed' waits only for the MR pipeline and ignores Renovate's own renovate/stability-days commit status, so a GitLab-side merge skips every minimumReleaseAge soak (argo-apps !613 merged two minutes after it opened, status still pending). Renovate merges on its next run once every branch status, the soak included, is green.",
+      "matchUpdateTypes": ["patch", "minor", "digest", "pin", "pinDigest", "lockFileMaintenance"],
+      "automerge": true,
+      "automergeType": "pr",
+      "platformAutomerge": false
+    },
+    {
+      "description": "Auto lane: a major is a manual merge.",
+      "matchUpdateTypes": ["major"],
+      "automerge": false,
+      "addLabels": ["manual-merge"]
+    },
+    {
+      "description": "pre-commit hooks update on the Monday run only: one MR a week per repo instead of one per hook release.",
+      "matchManagers": ["pre-commit"],
+      "schedule": ["* 0-6 * * 1"]
+    },
+    {
+      "description": "Daily-release dependencies update on the Monday run only: the searxng image (helm-charts; argo-apps follows with the weekly chart) and regex (mcp-plugins).",
+      "matchPackageNames": ["searxng/searxng", "regex"],
+      "schedule": ["* 0-6 * * 1"]
+    },
+    {
+      "description": "Docker CLI build base in .ci/docker/Dockerfile (FROM docker:${DOCKER_VERSION}), one grouped ci(docker) MR. The ARG carries tag@sha256 and the native dockerfile manager rewrites both. pinDigests:false: with true, the inherited docker pinDigests probes a malformed manifests/<tag>@sha256:<digest> HEAD that 404s ('Could not determine new digest'); false suppresses that probe without affecting the digest the manager writes.",
+      "matchFileNames": [".ci/docker/Dockerfile"],
+      "matchDatasources": ["docker"],
+      "matchPackageNames": ["docker"],
+      "groupName": "docker-ci-images",
+      "commitMessagePrefix": "ci(docker):",
+      "addLabels": ["ci", "docker"],
+      "pinDigests": false,
+      "prPriority": 8
+    },
+    {
+      "description": "No digest-only updates for version-tagged images. Pins (tag@sha256) stay and are rewritten together with every major/minor/patch tag bump; only the 'same tag, rebuilt upstream' MRs are dropped. Floating tags (latest, stable, major-only like dockerfile:1) are exempt: there the digest is the only thing that ever changes, so disabling it would freeze them.",
+      "matchUpdateTypes": ["digest"],
+      "matchCurrentValue": "!/^(latest|stable|\\d+)$/",
+      "enabled": false
+    }
+  ]
+}

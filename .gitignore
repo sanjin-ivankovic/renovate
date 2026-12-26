@@ -1,0 +1,34 @@
+# =============================================================================
+# example-org/renovate — central Renovate runner + shared preset (.gitignore)
+# =============================================================================
+
+# OS files
+.DS_Store
+._*
+Thumbs.db
+desktop.ini
+
+# IDE & editor files
+.vscode/*
+!.vscode/settings.json
+*.code-workspace
+.idea/
+*.swp
+*~
+
+# Secrets (tokens come from Vault, never files)
+.env
+.env.*
+*.key
+*.pem
+
+# Renovate local run cache (the CI cache lives under renovate/cache/ in the job)
+renovate/cache/
+.renovate-cache/
+
+# Local caches & temp
+*.bak
+*.log
+
+# make lanes / lanes-local output (dry-run logs, lane reports)
+.cache/

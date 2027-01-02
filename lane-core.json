@@ -1,0 +1,30 @@
+{
+  "$schema": "https://docs.renovatebot.com/renovate-schema.json",
+  "description": "Lane preset 'core': the stateful core and the plumbing every other service depends on. Every update waits for a manual merge. Soak patch 7d / minor 14d / major 21d; a vulnerability fix skips the soak. Releases without a date open at once (the default preset's timestamp-optional). Everything a repo does not list here is in the auto lane of the default preset. Extend with `local>example-org/renovate:lane-core(<file glob>)`; the argument is one matchFileNames glob, braces allowed.",
+  "packageRules": [
+    {
+      "description": "core lane: label, and every update is a manual merge",
+      "matchFileNames": ["{{args}}"],
+      "addLabels": ["lane::core", "manual-merge"],
+      "automerge": false
+    },
+    {
+      "description": "core lane: patch soak",
+      "matchFileNames": ["{{args}}"],
+      "matchUpdateTypes": ["patch"],
+      "minimumReleaseAge": "7 days"
+    },
+    {
+      "description": "core lane: minor soak",
+      "matchFileNames": ["{{args}}"],
+      "matchUpdateTypes": ["minor"],
+      "minimumReleaseAge": "14 days"
+    },
+    {
+      "description": "core lane: major soak",
+      "matchFileNames": ["{{args}}"],
+      "matchUpdateTypes": ["major"],
+      "minimumReleaseAge": "21 days"
+    }
+  ]
+}
